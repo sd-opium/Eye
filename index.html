@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ASCII-Auge</title>
+<meta name="claude:search" content="Ein großes Auge aus ASCII-Zeichen, das der Maus oder dem Finger folgt und blinzelt. Man kann die Farbe wechseln. Leuchtende Zeichen auf schwarzem Hintergrund im Terminal-Stil.">
+<style>
+:root{box-sizing:border-box;color-scheme:dark;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html,body{height:100%;margin:0;background:#000}
+body{display:flex;flex-direction:column;overflow:hidden;font-family:ui-monospace,Menlo,Consolas,monospace}
+canvas{flex:1;width:100%;min-height:0;touch-action:none;display:block}
+nav{display:flex;justify-content:center;gap:18px;padding:16px}
+button{width:34px;height:34px;border-radius:50%;border:2px solid #000;cursor:pointer;background:var(--c)}
+button[aria-pressed="true"]{outline:2px solid #fff;outline-offset:2px}
+</style>
+</head>
+<body>
+<canvas aria-label="Auge, das deinem Zeiger folgt"></canvas>
+<nav>
+<button style="--c:#e83fd0" data-h="310" aria-label="Lila" aria-pressed="true"></button>
+<button style="--c:#4d6bff" data-h="228" aria-label="Blau" aria-pressed="false"></button>
+<button style="--c:#35e06f" data-h="140" aria-label="Grün" aria-pressed="false"></button>
+<button style="--c:#ff3b3b" data-h="0" aria-label="Rot" aria-pressed="false"></button>
+</nav>
+<script>
+const cv=document.querySelector('canvas'),g=cv.getContext('2d');
+let W,H,hue=310,tx=0,ty=0,x=0,y=0,last=-1e4,blinkAt=2500;
+function size(){const d=devicePixelRatio||1;W=cv.clientWidth;H=cv.clientHeight;cv.width=W*d;cv.height=H*d;g.setTransform(d,0,0,d,0,0)}
+addEventListener('resize',size);size();
+function look(e){
+  const r=cv.getBoundingClientRect();
+  let dx=(e.clientX-r.left-W/2)/(W/2),dy=(e.clientY-r.top-H/2)/(H/2);
+  const l=Math.hypot(dx,dy);if(l>1){dx/=l;dy/=l}
+  tx=dx;ty=dy;last=performance.now();
+}
+addEventListener('pointermove',look);addEventListener('pointerdown',look);
+document.querySelectorAll('button').forEach(b=>b.onclick=()=>{
+  hue=+b.dataset.h;
+  document.querySelectorAll('button').forEach(o=>o.setAttribute('aria-pressed',o===b));
+});
+function draw(t){
+  if(t-last>3000){tx=Math.sin(t/1300)*.5;ty=Math.sin(t/900)*.25}
+  x+=(tx-x)*.12;y+=(ty-y)*.12;
+  let open=1;
+  if(t>blinkAt){const p=(t-blinkAt)/220;if(p>=1)blinkAt=t+2000+Math.random()*4000;else open=Math.abs(1-2*p)}
+  g.clearRect(0,0,W,H);
+  const R=Math.min(W*.48,H*.85),E=R*.56,c=Math.max(5,R/34);
+  g.font=`bold ${c*1.25}px ui-monospace,Menlo,monospace`;
+  g.textAlign='center';g.textBaseline='middle';
+  const ix=x*R*.36,iy=y*E*.35,ir=E*.62,pr=ir*.42;
+  for(let py=-E;py<=E;py+=c*1.15)for(let px=-R;px<=R;px+=c){
+    const lid=E*(1-(px/R)**2)*open,a=Math.abs(py);
+    if(a>lid)continue;
+    const d=Math.hypot(px-ix,py-iy);
+    let ch,col;
+    if(a>lid-c*1.5){ch='#';col=`hsl(${hue} 90% 55%)`}
+    else if(d<pr){
+      if(Math.hypot(px-ix+pr*.4,py-iy+pr*.4)<pr*.25){ch='@';col='#fff'}else continue;
+    }else if(d<ir){
+      const ang=Math.atan2(py-iy,px-ix);
+      ch='%&8X*+='[Math.abs(Math.floor(ang*9+d/c))%7];
+      col=`hsl(${hue} 90% ${35+30*Math.sin(ang*14)**2*(d/ir)+10}%)`;
+    }else{
+      ch=':.-=+'[Math.abs(Math.floor(px/c*3+py/c*7))%5];
+      col=`hsl(${hue} 15% ${70-45*Math.abs(px)/R}%)`;
+    }
+    g.fillStyle=col;g.fillText(ch,W/2+px,H/2+py);
+  }
+  requestAnimationFrame(draw);
+}
+requestAnimationFrame(draw);
+</script>
+</body>
+</html>
